@@ -193,6 +193,21 @@
                                         camadaNomes: document.getElementById("nomes"), contador: document.getElementById("contadorFps") });
       const { ligarPausa } = await import("/static/studio/pausa.js");
       ligarPausa(jogo, { mostrarTempo: aj.mostrarTempo, intervalo: () => aj.ajustes.lembrete });
+      {% if nuvem %}
+      // ☁️ Modo nuvem: roda no navegador do app, com menos força que o Termux. Qualidade baixa, 30 FPS e umas
+      // travadinhas de vez em quando — para jogar liso, use o Termux (o app explica como).
+      jogo.fpsMax = 30;
+      jogo.render.renderer.setPixelRatio(0.6);
+      const faixa = Object.assign(document.createElement("div"), { className: "faixa-nuvem",
+        textContent: "☁️ Modo nuvem: pode travar. Para jogar liso, jogue pelo Termux." });
+      document.body.append(faixa);
+      setTimeout(() => faixa.remove(), 8000);
+      (function travar() {
+        const ate = performance.now() + 150 + Math.random() * 300;      // segura a tela por 0,15–0,45 s
+        while (performance.now() < ate) { /* trava de propósito */ }
+        setTimeout(travar, 8000 + Math.random() * 10000);              // de novo a cada 8–18 s
+      })();
+      {% endif %}
     }
     {
       const { ligarEmotes } = await import("/static/studio/emotes.js");

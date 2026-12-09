@@ -2156,3 +2156,18 @@ def test_capa_do_jogo(cliente, sb, monkeypatch):
     assert cliente.post(f"/jogos/{mid}/capa", data={"csrf": tok, "icone": "<b>", "cor": "#ff0000"}).status_code == 400
     sb.mapas[mid].update(icone="🐉", cor_capa="#ff0000")
     assert "🐉" in html(cliente.get("/jogos"))
+
+
+def test_modo_nuvem_trava_de_proposito(cliente, sb):
+    entrar(cliente)
+    tok = csrf(cliente)
+    mid = enviar_mapa(cliente).get_json()["id"]
+    sb.dono = True
+    cliente.post(f"/dono/{mid}/aprovar", data={"csrf": tok})
+    t = html(cliente.get(f"/jogar/{mid}?teste=1"))
+    assert "Modo nuvem" not in t
+    cliente.get("/inicio?nuvem=1")
+    t = html(cliente.get(f"/jogar/{mid}?teste=1"))
+    assert "Modo nuvem: pode travar" in t and "jogo.fpsMax = 30" in t
+    cliente.get("/inicio?nuvem=0")
+    assert "Modo nuvem" not in html(cliente.get(f"/jogar/{mid}?teste=1"))

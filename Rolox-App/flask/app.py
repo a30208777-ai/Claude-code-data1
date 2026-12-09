@@ -158,6 +158,8 @@ def criar_app(fabrica_api: Callable[[Optional[Sessao]], RoloxAPI] = RoloxAPI,
         g.api = fabrica_api(Sessao.de_dict(session.get("sb")))
         g.api.ip_cliente = ip_do_visitante()
         session.permanent = True
+        if request.args.get("nuvem") in ("1", "0"):          # ☁️ app abriu o site no "modo nuvem"
+            session["nuvem"] = request.args["nuvem"] == "1"
         if "csrf" not in session:
             session["csrf"] = secrets.token_urlsafe(24)
         if request.method == "POST":
@@ -197,6 +199,7 @@ def criar_app(fabrica_api: Callable[[Optional[Sessao]], RoloxAPI] = RoloxAPI,
                 "desenhar_avatar": lambda a, largura=120: Markup(avatar_mod.svg(a, largura)),
                 "motivos_denuncia": MOTIVOS_DENUNCIA,
                 "selo": lambda parceiro: Markup('<span class="selo" title="Parceiro do VISTA">🤝</span>') if parceiro else "",
+                "nuvem": bool(session.get("nuvem")),
                 "selo_app": selo_app, "categorias": CATEGORIAS, "selo_cargo": selo_cargo, "icones_capa": ICONES_CAPA}
 
     def selo_cargo(cargo):
