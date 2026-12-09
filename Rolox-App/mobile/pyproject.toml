@@ -1,12 +1,14 @@
 [project]
 name = "rolox-mobile"
-version = "0.27.0"
+version = "0.28.0"
 description = "App Vista para celular (Android/iOS) em Python + Flet"
 readme = "README.md"
 requires-python = ">=3.10"
 dependencies = [
   "flet==1.1.2",
   "httpx",
+  "flet-webview==1.1.2",   # 🌐 navegador do VISTA: o jogo abre dentro do app (modo nuvem e modo Termux)
+  "pyjnius",               # Android: saber se o Termux está instalado e abrir ele
 ]
 
 [dependency-groups]
@@ -36,6 +38,10 @@ scheme = "rolox"
 [[tool.flet.android.queries.intent]]
 action = "android.intent.action.VIEW"
 data = { scheme = "roloxatualizador" }
+
+# o VISTA precisa "enxergar" o Termux (Android 11+) para saber se está instalado: ver rolox/modo_jogo.py
+[[tool.flet.android.queries.intent]]
+action = "com.termux.RUN_COMMAND"
 
 [tool.flet.app]
 path = "src"

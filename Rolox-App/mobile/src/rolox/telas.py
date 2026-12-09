@@ -9,7 +9,7 @@ from typing import Awaitable, Callable, Optional
 
 import flet as ft
 
-from . import avatar as avatar_mod
+from . import modo_jogo, avatar as avatar_mod
 from . import config
 from . import atualizacao
 from . import curiosidades
@@ -353,12 +353,120 @@ class RoloxApp:
             self.aviso(str(e))
 
     async def abrir_site(self, mapa_id: Optional[str] = None, ir: str = "jogos") -> None:
-        """Abre o jogo no navegador já logado com a conta do app (o 3D roda no site)."""
+        """Abre o jogo já logado com a conta do app. Pergunta o modo: 📱 Termux (liso) ou ☁️ Nuvem (trava)."""
         async def acao():
             url = await self.api.link_entrar_no_site(mapa_id, ir)
-            self.aviso("Abrindo o jogo no navegador...")
-            await ft.UrlLauncher().launch_url(url)
+            modo = await self._pref_get("modo_jogo")
+            if modo == "termux" and await modo_jogo.servidor_local_ligado():
+                await self.navegador(modo_jogo.para_modo(url, "termux"), "📱 VISTA (Termux)")
+            elif modo == "nuvem":
+                await self.navegador(modo_jogo.para_modo(url, "nuvem"), "☁️ VISTA (nuvem)")
+            else:
+                self.escolher_modo(url)
         await self.executar(acao)
+
+    def escolher_modo(self, url: str) -> None:
+        """Pergunta como jogar. Termux = no próprio celular, liso. Nuvem = navegador do app, pode travar."""
+        tem_termux = modo_jogo.termux_instalado()
+
+        async def nuvem(_):
+            self.page.pop_dialog()
+            if lembrar.value:
+                await self.prefs.set("modo_jogo", "nuvem")
+            await self.navegador(modo_jogo.para_modo(url, "nuvem"), "☁️ VISTA (nuvem)")
+
+        async def termux(_):
+            self.page.pop_dialog()
+            if lembrar.value:
+                await self.prefs.set("modo_jogo", "termux")
+            await self.tela_termux(url)
+
+        lembrar = ft.Checkbox(label="Lembrar minha escolha", value=False)
+        self.page.show_dialog(ft.AlertDialog(
+            title=ft.Text("Como você quer jogar?"),
+            content=ft.Column([
+                ft.Text("📱 Termux: o VISTA roda no seu celular. Liso, sem travar (recomendado)."
+                        + ("" if tem_termux else "\nVocê ainda não tem o Termux: vamos te mostrar como instalar.")),
+                ft.Text("☁️ Nuvem: abre no navegador do app. Mais fácil, mas dá umas travadas.", size=13),
+                lembrar,
+            ], tight=True, spacing=10),
+            actions=[ft.TextButton("☁️ Nuvem", on_click=nuvem), ft.FilledButton("📱 Termux", on_click=termux)],
+        ))
+
+    async def tela_termux(self, url: str) -> None:
+        """Termux: se não tem, pede para instalar; se tem, mostra o comando que liga o VISTA no celular."""
+        async def abrir_link(_):
+            await ft.UrlLauncher().launch_url(modo_jogo.LINK_TERMUX)
+
+        async def copiar(_):
+            await ft.Clipboard().set(modo_jogo.COMANDO_TERMUX)
+            self.aviso("Comando copiado! Cole no Termux e aperte Enter.")
+
+        async def abrir(_):
+            if not modo_jogo.abrir_termux():
+                self.aviso("Não consegui abrir o Termux. Abra ele pela tela do celular.")
+
+        async def jogar(_):
+            if await modo_jogo.servidor_local_ligado():
+                await self.navegador(modo_jogo.para_modo(url, "termux"), "📱 VISTA (Termux)")
+            else:
+                self.aviso("O VISTA ainda não está ligado no Termux. Rode o comando e espere aparecer 'rodando'.")
+
+        async def voltar(_):
+            await self.abrir_principal()
+
+        if not modo_jogo.termux_instalado():
+            corpo = [
+                ft.Text("📱 Instale o Termux", size=22, weight=ft.FontWeight.BOLD),
+                ft.Text("O Termux deixa o VISTA rodar no seu próprio celular, liso e sem travar. "
+                        "Baixe pelo F-Droid (o da Play Store é antigo e não funciona)."),
+                ft.FilledButton("Baixar o Termux", icon=ft.Icons.DOWNLOAD, on_click=abrir_link),
+                ft.Text("Depois de instalar, volte aqui e toque em ▶ Jogar de novo.", size=13),
+            ]
+        else:
+            corpo = [
+                ft.Text("📱 Ligar o VISTA no Termux", size=22, weight=ft.FontWeight.BOLD),
+                ft.Text("1. Copie o comando  2. Abra o Termux e cole  3. Espere aparecer 'Vista rodando'  4. Volte e jogue."),
+                ft.Container(ft.Text(modo_jogo.COMANDO_TERMUX, selectable=True, size=12, font_family="monospace"),
+                             padding=10, border_radius=8, bgcolor=ft.Colors.SURFACE_CONTAINER_HIGHEST),
+                ft.Row([ft.FilledButton("Copiar comando", icon=ft.Icons.COPY, on_click=copiar),
+                        ft.OutlinedButton("Abrir Termux", icon=ft.Icons.TERMINAL, on_click=abrir)], wrap=True),
+                ft.FilledButton("▶ Já liguei, jogar", on_click=jogar),
+            ]
+        self.mostrar(ft.Container(ft.Column(corpo + [ft.TextButton("‹ Voltar", on_click=voltar)],
+                                            spacing=14, scroll=ft.ScrollMode.AUTO), padding=20))
+
+    async def navegador(self, url: str, titulo: str) -> None:
+        """O navegador do VISTA: o site abre DENTRO do app (sem sair). No PC (sem WebView) abre o navegador."""
+        if self.page.platform not in (ft.PagePlatform.ANDROID, ft.PagePlatform.IOS):
+            await ft.UrlLauncher().launch_url(url)
+            return
+        import flet_webview as fwv
+        carregando = ft.ProgressBar(bar_height=3, visible=True)
+
+        def mostrar_barra(v: bool):
+            carregando.visible = v
+            self.page.update()
+
+        web = fwv.WebView(url=url, expand=True, on_page_started=lambda _: mostrar_barra(True),
+                          on_page_ended=lambda _: mostrar_barra(False),
+                          on_web_resource_error=lambda _: self.aviso("Sem conexão. Toque em ⟳ para tentar de novo."))
+
+        async def sair(_):
+            await self.abrir_principal()
+
+        async def recarregar(_):
+            await web.reload()
+
+        async def trocar_modo(_):
+            await self._pref_remove("modo_jogo")
+            self.aviso("Na próxima vez o app pergunta de novo como jogar.")
+
+        topo = ft.Row([ft.IconButton(ft.Icons.CLOSE, tooltip="Sair do jogo", on_click=sair),
+                       ft.Text(titulo, weight=ft.FontWeight.BOLD, expand=True),
+                       ft.IconButton(ft.Icons.SWAP_HORIZ, tooltip="Trocar modo (Termux/Nuvem)", on_click=trocar_modo),
+                       ft.IconButton(ft.Icons.REFRESH, tooltip="Recarregar", on_click=recarregar)], spacing=4)
+        self.mostrar(ft.Column([topo, carregando, web], expand=True, spacing=0))
 
     def nome_jogo(self, gameid: Optional[str]) -> str:
         for j in self.jogos:
