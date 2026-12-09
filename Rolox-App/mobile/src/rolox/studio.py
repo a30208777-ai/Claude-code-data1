@@ -23,6 +23,8 @@ MODELOS = [
     ("vazio", "Vazio", "Chão e ponto de nascimento."),
     ("obby", "Obby (parkour)", "Plataformas sobre lava, checkpoint e cronômetro (Luau)."),
     ("moedas", "Coleta de moedas", "Moedas que giram e contam pontos (Python)."),
+    ("misterio", "🔪 Mistério na Mansão", "Assassino, xerife e inocentes (2+ jogadores)."),
+    ("misterio_escola", "🔪 Mistério na Escola", "Assassino, xerife e inocentes numa escola de madrugada."),
 ]
 
 COMANDO_LIGAR = "cd Claude-code-data1/Rolox-Studio && python servidor.py"

@@ -51,7 +51,7 @@ test("mantém o número de linhas (erros apontam a linha certa)", () => {
 });
 
 test("modelos prontos: vazio, obby e moedas", () => {
-  assert.deepEqual(MODELOS.map((m) => m.id), ["vazio", "obby", "moedas"]);
+  assert.deepEqual(MODELOS.map((m) => m.id), ["vazio", "obby", "moedas", "misterio", "misterio_escola"]);
   const obby = MODELOS[1].criar();
   assert.ok(obby.workspace.Lavas.LavaMovel);
   assert.ok(obby.workspace.Chegada);
@@ -61,4 +61,19 @@ test("modelos prontos: vazio, obby e moedas", () => {
   const moedas = MODELOS[2].criar();
   assert.equal(moedas.workspace.Moedas.GetChildren().length, 10);
   assert.equal(moedas.game.ServerScriptService.Moedas.Linguagem, "python");
+});
+
+test("modelos 🔪 Mistério: mapa, lobby, entradas e scripts que compilam", async () => {
+  const { createRequire } = await import("node:module");
+  globalThis.window ??= globalThis;
+  const fengari = createRequire(import.meta.url)("../static/vendor/fengari/fengari-web.js");
+  for (const id of ["misterio", "misterio_escola"]) {
+    const m = MODELOS.find((x) => x.id === id).criar();
+    assert.ok(m.workspace.Lobby && m.workspace.ArmaCaida && m.workspace.Entradas.GetChildren().length >= 8);
+    assert.ok(m.workspace.SpawnLocation.Position.Y > 30);                     // nasce no lobby, longe da partida
+    assert.equal(m.game.ServerScriptService.Rodadas.Linguagem, "python");
+    const lua = traduzirLuau(m.game.StarterPlayer.StarterPlayerScripts.TelaMisterio.CodigoExecutavel);
+    const L = fengari.lauxlib.luaL_newstate();
+    assert.equal(fengari.lauxlib.luaL_loadstring(L, fengari.to_luastring(lua)), 0, "Lua não compila");
+  }
 });

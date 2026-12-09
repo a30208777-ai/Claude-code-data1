@@ -895,7 +895,7 @@ if (!historico.pilha.length) reiniciarHistorico();
 
 // abrir direto pelo endereço (o app Vista usa isso):
 //   /studio/leve?projeto=meu-jogo     abre um projeto salvo
-//   /studio/leve?modelo=obby          começa com um modelo (vazio, obby, moedas)
+//   /studio/leve?modelo=obby          começa com um modelo (vazio, obby, moedas, misterio, misterio_escola)
 (() => {
   const p = new URLSearchParams(location.search);
   const projeto = p.get("projeto"), modelo = p.get("modelo");
